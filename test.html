@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>增强版乘法练习助手</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+    font-family: "Microsoft YaHei";
+    background: linear-gradient(135deg,#74ebd5,#ACB6E5);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+    padding:10px;
+}
+.container{
+    background:white;
+    width:100%;
+    max-width:500px;
+    border-radius:25px;
+    padding:25px;
+    box-shadow:0 15px 40px rgba(0,0,0,0.25);
+    text-align:center;
+}
+h1{
+    color:#2b7de9;
+    margin-bottom:20px;
+    font-size:1.8rem;
+}
+select, input{
+    font-size:1rem;
+    padding:8px;
+    margin:5px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    width:calc(50% - 12px);
+}
+input{
+    width:60%;
+}
+button{
+    background:#2b7de9;
+    color:white;
+    border:none;
+    border-radius:12px;
+    padding:10px 25px;
+    margin-top:10px;
+    font-size:1rem;
+    cursor:pointer;
+    transition:all 0.2s;
+}
+button:hover{
+    transform:scale(1.05);
+}
+.card{
+    background:#f9f9f9;
+    margin:20px auto;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.1);
+    font-size:2rem;
+    transition:all 0.3s;
+}
+.result{
+    font-size:1.2rem;
+    margin-top:10px;
+    font-weight:bold;
+    transition: all 0.3s;
+}
+.correct{color:#28a745;}
+.wrong{color:#e63946;}
+.stats{margin-top:15px;font-size:0.9rem;color:#555;}
+.record-list{margin-top:15px;text-align:left;font-size:0.9rem;}
+@media(max-width:400px){
+    .card{font-size:1.5rem;padding:15px;}
+    input{width:100%;}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🟢 增强版乘法练习</h1>
+
+<div id="setup">
+    <label>题量：
+        <select id="questionCount">
+            <option value="20">20题</option>
+            <option value="30" selected>30题</option>
+            <option value="50">50题</option>
+        </select>
+    </label>
+    <br>
+    <label>模式：
+        <select id="mode">
+            <option value="0">隐藏乘数</option>
+            <option value="1">隐藏被乘数</option>
+            <option value="2">隐藏结果</option>
+        </select>
+    </label>
+    <br>
+    <button onclick="startPractice()">开始练习</button>
+</div>
+
+<div id="practice" style="display:none;">
+    <div class="card" id="question"></div>
+    <input type="number" id="answerInput" placeholder="输入答案">
+    <button onclick="submitAnswer()">提交答案</button>
+    <div id="result" class="result"></div>
+    <div class="stats">
+        <span id="progress"></span> | 
+        <span id="timer">用时: 0s</span>
+    </div>
+</div>
+
+<div id="finished" style="display:none;">
+    <h2>✅ 训练完成！</h2>
+    <div>正确率: <span id="accuracy"></span>%</div>
+    <div>平均用时: <span id="avgTime"></span> 秒/题</div>
+    <div class="record-list" id="recordList"></div>
+    <button onclick="restart()">再来一轮</button>
+</div>
+
+<script>
+let questions=[],currentIndex=0,correctCount=0,records=[],startTime=0,timerInterval;
+
+function startPractice(){
+    const count = parseInt(document.getElementById("questionCount").value);
+    const mode = parseInt(document.getElementById("mode").value);
+    questions=[];
+    records=[];
+    currentIndex=0;
+    correctCount=0;
+    startTime=Date.now();
+    clearInterval(timerInterval);
+    timerInterval=setInterval(updateTimer,1000);
+
+    for(let i=0;i<count;i++){
+        const a = Math.floor(Math.random()*8)+12; // 12-19
+        const b = Math.floor(Math.random()*8)+2;  // 2-9
+        questions.push({a,b,mode});
+    }
+    document.getElementById("setup").style.display="none";
+    document.getElementById("practice").style.display="block";
+    showQuestion();
+}
+
+function showQuestion(){
+    const q = questions[currentIndex];
+    let display="";
+    switch(q.mode){
+        case 0: display=`? × ${q.b} = ${q.a*q.b}`; break;
+        case 1: display=`${q.a} × ? = ${q.a*q.b}`; break;
+        case 2: display=`${q.a} × ${q.b} = ?`; break;
+    }
+    const card=document.getElementById("question");
+    card.innerText=display;
+    card.style.background="#f9f9f9";
+    document.getElementById("answerInput").value="";
+    document.getElementById("result").innerText="";
+    document.getElementById("progress").innerText=`第 ${currentIndex+1} / ${questions.length} 题`;
+    document.getElementById("answerInput").focus();
+}
+
+function submitAnswer(){
+    const q = questions[currentIndex];
+    const ans = parseInt(document.getElementById("answerInput").value);
+    let userCorrect=false;
+    if(q.mode==0) userCorrect=ans===q.a;
+    else if(q.mode==1) userCorrect=ans===q.b;
+    else userCorrect=ans===q.a*q.b;
+
+    if(userCorrect) correctCount++;
+
+    records.push({
+        a:q.a,
+        b:q.b,
+        answer:ans,
+        mode:q.mode
+    });
+
+    const resultDiv=document.getElementById("result");
+    const card=document.getElementById("question");
+    if(userCorrect){
+        resultDiv.innerText="✅ 正确！";
+        resultDiv.className="result correct";
+        card.style.background="#d4f9d4";
+    }else{
+        let correctAns = q.mode==0?q.a:q.mode==1?q.b:q.a*q.b;
+        resultDiv.innerText=`❌ 错误，答案: ${correctAns}`;
+        resultDiv.className="result wrong";
+        card.style.background="#f9d4d4";
+    }
+
+    currentIndex++;
+    if(currentIndex>=questions.length){
+        clearInterval(timerInterval);
+        setTimeout(finishPractice,800);
+    }else{
+        setTimeout(showQuestion,800);
+    }
+}
+
+// Enter键提交答案
+document.addEventListener("keydown",function(e){
+    if(e.key==="Enter" && document.getElementById("practice").style.display=="block"){
+        submitAnswer();
+    }
+});
+
+function updateTimer(){
+    const elapsed=Math.floor((Date.now()-startTime)/1000);
+    document.getElementById("timer").innerText=`用时: ${elapsed}s`;
+}
+
+function finishPractice(){
+    document.getElementById("practice").style.display="none";
+    document.getElementById("finished").style.display="block";
+    const acc = ((correctCount/questions.length)*100).toFixed(1);
+    const avgTime = Math.floor((Date.now()-startTime)/1000/questions.length*10)/10;
+    document.getElementById("accuracy").innerText=acc;
+    document.getElementById("avgTime").innerText=avgTime;
+    const recordDiv=document.getElementById("recordList");
+    recordDiv.innerHTML="";
+    records.forEach((r,i)=>{
+        let display="";
+        switch(r.mode){
+            case 0: display=`? × ${r.b} = ${r.a*r.b} , 你的答案:${r.answer} (正确:${r.a})`; break;
+            case 1: display=`${r.a} × ? = ${r.a*r.b} , 你的答案:${r.answer} (正确:${r.b})`; break;
+            case 2: display=`${r.a} × ${r.b} = ? , 你的答案:${r.answer} (正确:${r.a*r.b})`; break;
+        }
+        const div=document.createElement("div");
+        div.innerText=`${i+1}: ${display}`;
+        recordDiv.appendChild(div);
+    });
+}
+
+function restart(){
+    document.getElementById("finished").style.display="none";
+    document.getElementById("setup").style.display="block";
+}
+</script>
+</body>
+</html>
